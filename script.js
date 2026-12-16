@@ -248,7 +248,7 @@
       var label = p.name + (p.code ? " " + p.code : "");
       html += '<div class="pos-row" data-stock="' + esc(label) + '">' +
         '<div><div class="nm">' + esc(p.name) + '</div>' +
-        '<div class="code">' + (p.code ? esc(p.code) : "--") + '</div></div>' +
+        '<div class="code">' + esc(p.code) + '</div></div>' +
         '<div><span class="lbl">股数</span><b class="val">' + p.shares.toLocaleString("zh-CN") + '</b></div>' +
         '<div><span class="lbl">成本</span><b class="val">' + (avg > 0 ? avg.toFixed(2) : "--") + '</b></div>' +
         '<div><span class="lbl">现价</span><b class="val">' + (p.lastPrice > 0 ? p.lastPrice.toFixed(2) : "--") + '</b></div>' +
@@ -455,18 +455,17 @@
   function csvCell(v) { return '"' + String(v).replace(/"/g, '""') + '"'; }
   function f2(v) { return Number(v).toFixed(2); }
 
-  function exportCsv() {
-    if (state.trades.length === 0) return toast("暂无操作记录可导出");
+  var CSV_HEADERS = [
+    "序号", "时间", "股票名称", "股票代码", "操作", "备注",
+    "成交价", "数量", "成交额", "佣金费率(%)", "佣金", "印花税", "过户费", "费用合计",
+    "资金变动", "该股成交后持股", "该股成本均价", "该股持仓成本", "该股当时现价", "该股持仓市值",
+    "本笔盈亏", "累计已实现盈亏", "该股当时浮动盈亏", "当时总资产", "当时总盈亏",
+    "账户浮动盈亏", "持仓股票数", "现金余额"
+  ];
 
-    var headers = [
-      "序号", "时间", "股票名称", "股票代码", "操作", "备注",
-      "成交价", "数量", "成交额", "佣金费率(%)", "佣金", "印花税", "过户费", "费用合计",
-      "资金变动", "该股成交后持股", "该股成本均价", "该股持仓成本", "该股当时现价", "该股持仓市值",
-      "本笔盈亏", "累计已实现盈亏", "该股当时浮动盈亏", "当时总资产", "当时总盈亏",
-      "账户浮动盈亏", "持仓股票数", "现金余额"
-    ];
-    var rows = [headers];
-
+  // 生成 CSV（含 BOM），导出与分享共用
+  function buildCsv() {
+    var rows = [CSV_HEADERS];
     state.trades.slice().reverse().forEach(function (t, i) {
       var mv = t.shares * t.lastPrice;
       var avg = t.shares > 0 ? t.costBasis / t.shares : 0;
@@ -481,22 +480,123 @@
         f2(t.accountUnreal), String(t.positionCount), f2(t.cash)
       ]);
     });
+    return {
+      text: "\uFEFF" + rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n"),
+      fileName: "操作记录_全部股票_" + fileStamp() + ".csv",
+      count: state.trades.length
+    };
+  }
 
-    var csv = "\uFEFF" + rows.map(function (r) {
-      return r.map(csvCell).join(",");
-    }).join("\r\n");
+  // 生成适合 AI 阅读的纯文本（DeepSeek 等）
+  function buildShareText() {
+    var lines = [
+      "【量化回测 · 手动模拟操作记录】",
+      "本金 " + money(state.principal) + "，佣金费率 " + (state.rate * 100).toFixed(4) + "%",
+      "印花税 0.05%（仅卖出），过户费 0.001%（双向）",
+      "记录数 " + state.trades.length + " 条",
+      "当前总资产 " + money(totalAssets()) + "，总盈亏 " + money(totalPnl()) +
+        "（" + signedPct(state.principal > 0 ? totalPnl() / state.principal * 100 : 0) + "）",
+      "已实现 " + money(state.realized) + "，浮动 " + money(unrealized()),
+      "",
+      "操作明细（时间 | 操作 | 股票 | 价格 | 数量 | 成交额 | 费用 | 本笔盈亏 | 当时现金）"
+    ];
+    state.trades.slice().reverse().forEach(function (t, i) {
+      lines.push(
+        (i + 1) + ". " + t.time + " | " + t.type + " | " +
+        (t.stockName || "设置") + (t.stockCode ? " " + t.stockCode : "") + " | " +
+        money(t.price) + " | " + t.qty + "股 | " +
+        money(t.price * t.qty) + " | " + money(t.fee) + " | " +
+        ((t.type === "买入") ? "—" : signedMoney(t.pnl)) + " | " + money(t.cash)
+      );
+    });
+    return lines.join("\n");
+  }
 
-    var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  function exportCsv() {
+    var data = buildCsv();
+    if (!data.count) return toast("暂无操作记录可导出");
+    var blob = new Blob([data.text], { type: "text/csv;charset=utf-8;" });
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url;
-    a.download = "操作记录_全部股票_" + fileStamp() + ".csv";
+    a.download = data.fileName;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast("已导出 " + state.trades.length + " 条操作记录");
+    toast("已导出 " + data.count + " 条操作记录");
   }
+
+  function csvFile() {
+    var data = buildCsv();
+    return new File([data.text], data.fileName, { type: "text/csv;charset=utf-8" });
+  }
+
+  // 复制文本到剪贴板：优先 Clipboard API，失败回退 textarea+execCommand
+  function copyText(text, okMsg) {
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      toast(ok ? okMsg : "复制失败，请用「导出」保存文件");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast(okMsg);
+      }).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function shareFile() {
+    var data = buildCsv();
+    if (!data.count) return toast("暂无操作记录可分享");
+    if (!navigator.share) return toast("当前浏览器不支持直接分享，请用「复制全部内容」");
+    var file = csvFile();
+    try {
+      if (navigator.canShare && !navigator.canShare({ files: [file] })) {
+        return toast("此浏览器不支持分享 CSV 文件，请用「复制全部内容」");
+      }
+      navigator.share({ files: [file], title: "回测操作记录", text: "量化回测操作记录 " + data.count + " 条" })
+        .catch(function (e) { if (e && e.name !== "AbortError") toast("分享未完成，请用「复制全部内容」"); });
+    } catch (e) {
+      toast("此浏览器不支持分享文件，请用「复制全部内容」");
+    }
+  }
+
+  function shareText() {
+    var data = buildCsv();
+    if (!data.count) return toast("暂无操作记录可分享");
+    var text = buildShareText();
+    if (!navigator.share) return copyText(text, "已复制文本，可粘贴给 DeepSeek 等 AI");
+    navigator.share({ title: "回测操作记录", text: text })
+      .catch(function (e) {
+        if (e && e.name !== "AbortError") copyText(text, "已复制文本，可粘贴给 DeepSeek 等 AI");
+      });
+  }
+
+  function copyAll() {
+    var data = buildCsv();
+    if (!data.count) return toast("暂无操作记录可复制");
+    copyText(data.text, "已复制 " + data.count + " 条记录的 CSV 文本");
+  }
+
+  function openShare() {
+    var n = state.trades.length;
+    if (!n) return toast("暂无操作记录可分享");
+    $("shareCount").textContent = n + " 条";
+    $("shareSheet").classList.remove("hidden");
+  }
+  function closeShare() { $("shareSheet").classList.add("hidden"); }
 
   function bindEnter(id, fn) {
     $(id).addEventListener("keydown", function (e) {
@@ -536,8 +636,11 @@
       qty.disabled = false;
       qty.placeholder = "数量";
     }
-    // 买入不需要持仓下拉；其余三个标的的下拉自动列出当前持仓
-    $("stockDropBtn").classList.toggle("hidden", idx === 0);
+    // 卖出/清仓/改价靠点击持仓行自动带入，不需要 X 与下拉；买入保留 X 便于清空重填
+    var hasX = idx === 0;
+    $("clearStockBtn").classList.toggle("hidden", !hasX);
+    $("stockDropBtn").classList.add("hidden");
+    $("tradeStock").classList.toggle("no-tail", !hasX);
     closeStockMenu();
     updateAmount();
   }
@@ -565,6 +668,15 @@
     $("applySettingsBtn").addEventListener("click", applySettings);
     $("exportBtn").addEventListener("click", exportCsv);
     $("resetBtn").addEventListener("click", resetAll);
+
+    $("shareBtn").addEventListener("click", openShare);
+    $("shareCancelBtn").addEventListener("click", closeShare);
+    $("shareSheet").addEventListener("click", function (e) {
+      if (e.target === this) closeShare();
+    });
+    $("shareFileBtn").addEventListener("click", function () { closeShare(); shareFile(); });
+    $("shareTextBtn").addEventListener("click", function () { closeShare(); shareText(); });
+    $("shareCopyBtn").addEventListener("click", function () { closeShare(); copyAll(); });
 
     $("toggleSettingsBtn").addEventListener("click", function () {
       var panel = $("settingsPanel");

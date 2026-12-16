@@ -72,6 +72,7 @@
         <b>操作记录</b>
         <div>
           <button id="exportBtn" class="mini-btn">导出</button>
+          <button id="shareBtn" class="mini-btn">分享</button>
           <button id="resetBtn" class="mini-btn danger">重置</button>
         </div>
       </div>
@@ -89,6 +90,23 @@
   </div>
 
   <div id="toast" class="toast"></div>
+
+  <div id="shareSheet" class="sheet-mask hidden">
+    <div class="sheet">
+      <div class="sheet-title">分享操作记录<span id="shareCount">0 条</span></div>
+      <button id="shareFileBtn" class="sheet-item" type="button">
+        <b>分享 CSV 文件</b><small>调起系统分享，可发微信 / 网盘等</small>
+      </button>
+      <button id="shareTextBtn" class="sheet-item" type="button">
+        <b>分享为文本</b><small>适合发给 DeepSeek 等 AI 分析</small>
+      </button>
+      <button id="shareCopyBtn" class="sheet-item" type="button">
+        <b>复制全部内容</b><small>复制 CSV 文本，手动粘贴到任意应用</small>
+      </button>
+      <button id="shareCancelBtn" class="sheet-cancel" type="button">取消</button>
+    </div>
+  </div>
+
   <script src="script.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-var CACHE = "quant-sim-v6";
+var CACHE = "quant-sim-v8";
 var ASSETS = [
   "./",
   "./index.html",
