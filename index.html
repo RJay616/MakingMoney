@@ -16,7 +16,7 @@
   <div class="app">
     <header class="topbar">
       <span class="brand">回测模拟</span>
-      <span class="subtitle">多股票手动账本</span>
+      <button id="toggleSettingsBtn" class="top-btn" type="button">设置</button>
     </header>
 
     <section class="card account">
@@ -25,14 +25,16 @@
         <div><span>可用现金</span><b id="cash">¥0.00</b></div>
         <div><span>总盈亏</span><b id="totalPnl">¥0.00</b></div>
       </div>
-      <div class="settings-row">
-        <span>本金</span><input id="principalInput" type="number" min="0" step="0.01" value="100000" />
-        <span>佣金%</span><input id="commissionInput" type="number" min="0" step="0.001" value="0.03" />
-        <button id="applySettingsBtn" class="mini-btn">应用</button>
-      </div>
-      <div class="pnl-row">
-        <span>已实现 <b id="realizedPnl">¥0.00</b></span>
-        <span>浮动 <b id="unrealizedPnl">¥0.00</b></span>
+      <div id="settingsPanel" class="hidden">
+        <div class="settings-row">
+          <span>本金</span><input id="principalInput" type="number" min="0" step="0.01" value="100000" />
+          <span>佣金%</span><input id="commissionInput" type="number" min="0" step="0.001" value="0.03" />
+          <button id="applySettingsBtn" class="mini-btn">应用</button>
+        </div>
+        <div class="pnl-row">
+          <span>已实现 <b id="realizedPnl">¥0.00</b></span>
+          <span>浮动 <b id="unrealizedPnl">¥0.00</b></span>
+        </div>
       </div>
     </section>
 
@@ -44,10 +46,15 @@
         <button id="tabMark" class="tab">改价</button>
       </div>
       <div class="trade-form">
-        <input id="tradeStock" list="stockList" type="text" maxlength="24" placeholder="股票名称 代码" autocomplete="off" />
+        <div class="stock-wrap">
+          <input id="tradeStock" type="text" maxlength="24" placeholder="名称 代码" autocomplete="off" />
+          <button id="clearStockBtn" class="field-x" type="button" title="清空股票名称">×</button>
+          <button id="stockDropBtn" class="field-drop hidden" type="button" title="选择持仓股票">▾</button>
+          <div id="stockMenu" class="stock-menu"></div>
+        </div>
         <input id="tradePrice" type="number" min="0" step="0.01" placeholder="价格" />
         <input id="tradeQty" type="number" min="1" step="1" placeholder="数量" />
-        <datalist id="stockList"></datalist>
+        <input id="tradeAmount" type="text" readonly placeholder="金额" />
       </div>
       <button id="tradeBtn" class="action buy">买入 / 建仓</button>
     </section>

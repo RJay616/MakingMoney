@@ -47,20 +47,23 @@
     else el.classList.add("flat");
   }
 
+  function fmtTotalPnl() {
+    var v = totalPnl();
+    var el = $("totalPnl");
+    var pct = state.principal > 0 ? v / state.principal * 100 : 0;
+    var pctText = (pct > EPS ? "+" : "") + pct.toFixed(2) + "%";
+    el.innerHTML = money(v) + '<span class="pct">(' + pctText + ')</span>';
+    el.classList.remove("up", "down", "flat");
+    if (v > EPS) el.classList.add("up");
+    else if (v < -EPS) el.classList.add("down");
+    else el.classList.add("flat");
+  }
+
   function pnlClass(v) { return v > EPS ? "up" : (v < -EPS ? "down" : "flat"); }
 
   function signedMoney(v) { return (v > EPS ? "+" : "") + money(v); }
 
-  // 持仓行空间有限：金额超过万元时用「万」缩写
-  function compactMoney(v) {
-    var sign = v > EPS ? "+" : (v < -EPS ? "-" : "");
-    var a = Math.abs(v);
-    if (a >= 10000) return sign + "¥" + (a / 10000).toFixed(2) + "万";
-    return sign + "¥" + a.toLocaleString("zh-CN", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
-  }
+  function signedPct(v) { return (v > EPS ? "+" : "") + v.toFixed(2) + "%"; }
 
   function marketValue() {
     var sum = 0;
@@ -241,28 +244,35 @@
       var p = state.positions[k];
       var avg = p.shares > 0 ? p.costBasis / p.shares : 0;
       var pnl = p.shares > 0 ? p.shares * p.lastPrice - p.costBasis : 0;
+      var pct = p.costBasis > 0 ? pnl / p.costBasis * 100 : 0;
       var label = p.name + (p.code ? " " + p.code : "");
       html += '<div class="pos-row" data-stock="' + esc(label) + '">' +
         '<div><div class="nm">' + esc(p.name) + '</div>' +
-        (p.code ? '<div class="code">' + esc(p.code) + '</div>' : '') + '</div>' +
+        '<div class="code">' + (p.code ? esc(p.code) : "--") + '</div></div>' +
         '<div><span class="lbl">股数</span><b class="val">' + p.shares.toLocaleString("zh-CN") + '</b></div>' +
         '<div><span class="lbl">成本</span><b class="val">' + (avg > 0 ? avg.toFixed(2) : "--") + '</b></div>' +
         '<div><span class="lbl">现价</span><b class="val">' + (p.lastPrice > 0 ? p.lastPrice.toFixed(2) : "--") + '</b></div>' +
-        '<div><span class="lbl">浮盈</span><b class="val ' + pnlClass(pnl) + '">' +
-        (p.shares > 0 ? compactMoney(pnl) : "--") + '</b></div>' +
+        '<div><span class="lbl">浮盈%</span><b class="val ' + pnlClass(pnl) + '">' +
+        (p.shares > 0 ? signedPct(pct) : "--") + '</b></div>' +
         '</div>';
     });
     box.innerHTML = html;
   }
 
-  function renderStockList() {
-    var seen = {};
-    Object.keys(state.positions).forEach(function (k) { seen[k] = 1; });
-    state.trades.forEach(function (t) { if (t.stockName) seen[t.stockName] = 1; });
-    var dl = $("stockList");
-    dl.innerHTML = Object.keys(seen).map(function (n) {
-      var code = state.positions[n] ? state.positions[n].code : "";
-      return '<option value="' + esc(n + (code ? " " + code : "")) + '"></option>';
+  // 持仓下拉：始终从当前持仓生成，自动更新
+  function renderStockMenu() {
+    var menu = $("stockMenu");
+    var names = Object.keys(state.positions);
+    if (names.length === 0) {
+      menu.innerHTML = '<div class="empty">暂无持仓</div>';
+      return;
+    }
+    menu.innerHTML = names.map(function (k) {
+      var p = state.positions[k];
+      var label = p.name + (p.code ? " " + p.code : "");
+      return '<div class="mi" data-stock="' + esc(label) + '">' +
+        '<b>' + esc(p.name) + '</b><span>' + p.shares.toLocaleString("zh-CN") + ' 股 · ' +
+        (p.lastPrice > 0 ? p.lastPrice.toFixed(2) : "--") + '</span></div>';
     }).join("");
   }
 
@@ -297,17 +307,35 @@
     body.innerHTML = html;
   }
 
+  // 交易金额联动：价格 × 数量（清仓用当前持股数）
+  function updateAmount() {
+    var price = num("tradePrice");
+    var qty = num("tradeQty");
+    if (activeTab === 2) {
+      var stock = parseStock($("tradeStock").value);
+      var p = stock ? getPos(stock.name) : null;
+      if (p) qty = p.shares;
+    }
+    var el = $("tradeAmount");
+    if (activeTab === 3 || !(price > 0) || !(qty > 0)) {
+      el.value = "";
+      return;
+    }
+    el.value = (price * qty).toFixed(2);
+  }
+
   function render() {
     $("totalAssets").textContent = money(totalAssets());
     $("cash").textContent = money(state.cash);
-    fmtPnl("totalPnl", totalPnl());
+    fmtTotalPnl();
     fmtPnl("realizedPnl", state.realized);
     fmtPnl("unrealizedPnl", unrealized());
     fmtPnl("posFloat", unrealized());
     $("posCount").textContent = Object.keys(state.positions).length + " 只";
     renderPositions();
-    renderStockList();
+    renderStockMenu();
     renderHistory();
+    updateAmount();
     saveState();
   }
 
@@ -483,6 +511,8 @@
     ["tabMark", "更新现价", "mark", doMark]
   ];
 
+  function closeStockMenu() { $("stockMenu").classList.remove("show"); }
+
   function showForm(idx) {
     activeTab = idx;
     tabPairs.forEach(function (pair, i) {
@@ -506,9 +536,23 @@
       qty.disabled = false;
       qty.placeholder = "数量";
     }
+    // 买入不需要持仓下拉；其余三个标的的下拉自动列出当前持仓
+    $("stockDropBtn").classList.toggle("hidden", idx === 0);
+    closeStockMenu();
+    updateAmount();
   }
 
   function currentAction() { tabPairs[activeTab][3](); }
+
+  function fillStock(label) {
+    $("tradeStock").value = label;
+    var name = label.split(" ")[0];
+    var p = getPos(name);
+    $("tradePrice").value = p && p.lastPrice > 0 ? p.lastPrice.toFixed(2) : "";
+    if (activeTab === 2 && p) $("tradeQty").value = String(p.shares);
+    closeStockMenu();
+    updateAmount();
+  }
 
   function init() {
     $("principalInput").value = state.principal;
@@ -521,16 +565,47 @@
     $("applySettingsBtn").addEventListener("click", applySettings);
     $("exportBtn").addEventListener("click", exportCsv);
     $("resetBtn").addEventListener("click", resetAll);
+
+    $("toggleSettingsBtn").addEventListener("click", function () {
+      var panel = $("settingsPanel");
+      var hiding = !panel.classList.contains("hidden");
+      panel.classList.toggle("hidden", hiding);
+      this.textContent = hiding ? "设置" : "收起";
+    });
+
+    $("clearStockBtn").addEventListener("click", function () {
+      $("tradeStock").value = "";
+      closeStockMenu();
+      updateAmount();
+      $("tradeStock").focus();
+    });
+
+    $("stockDropBtn").addEventListener("click", function (e) {
+      e.stopPropagation();
+      renderStockMenu();
+      $("stockMenu").classList.toggle("show");
+    });
+    $("stockMenu").addEventListener("click", function (e) {
+      var item = e.target.closest ? e.target.closest(".mi") : null;
+      if (!item) return;
+      fillStock(item.getAttribute("data-stock"));
+      toast("已带入 " + item.getAttribute("data-stock"));
+    });
+    document.addEventListener("click", function (e) {
+      if (!e.target.closest || !e.target.closest(".stock-wrap")) closeStockMenu();
+    });
+
     $("posList").addEventListener("click", function (e) {
       var row = e.target.closest ? e.target.closest(".pos-row") : null;
       if (!row || !row.getAttribute("data-stock")) return;
-      var label = row.getAttribute("data-stock");
-      $("tradeStock").value = label;
-      var name = label.split(" ")[0];
-      var p = getPos(name);
-      $("tradePrice").value = p && p.lastPrice > 0 ? p.lastPrice.toFixed(2) : "";
-      toast("已带入 " + label);
+      fillStock(row.getAttribute("data-stock"));
+      toast("已带入 " + row.getAttribute("data-stock"));
     });
+
+    ["tradePrice", "tradeQty"].forEach(function (id) {
+      $(id).addEventListener("input", updateAmount);
+    });
+    $("tradeStock").addEventListener("input", updateAmount);
 
     ["tradeStock", "tradePrice", "tradeQty"].forEach(function (id) {
       bindEnter(id, currentAction);
