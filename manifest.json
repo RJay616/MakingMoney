@@ -1,0 +1,25 @@
+{
+  "name": "量化回测 · 手动模拟器",
+  "short_name": "回测模拟",
+  "description": "手动演练建仓、加仓、减仓、清仓与盈亏计算",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#a81c1c",
+  "theme_color": "#a81c1c",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

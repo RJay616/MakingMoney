@@ -447,4 +447,13 @@
   } else {
     init();
   }
+
+  // GitHub Pages 等 https 环境下注册 Service Worker，支持添加到手机桌面后离线打开
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator &&
+      typeof location !== "undefined" &&
+      (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("./sw.js").catch(function () {});
+    });
+  }
 })();
