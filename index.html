@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>量化回测 · 手动模拟器</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <span class="badge">SIM</span>
+      <div class="header-text">
+        <h1>量化回测 · 手动模拟器</h1>
+        <p>设置本金与佣金，手动执行建仓 / 加仓 / 卖出 / 清仓，实时计算盈亏</p>
+      </div>
+    </header>
+
+    <div class="grid grid-top">
+      <section class="card">
+        <h2 class="card-title">参数设置</h2>
+        <div class="field-row">
+          <label for="principalInput">初始本金 (¥)</label>
+          <input id="principalInput" type="number" min="0" step="0.01" value="100000" />
+        </div>
+        <div class="field-row">
+          <label for="commissionInput">佣金费率 (%)</label>
+          <input id="commissionInput" type="number" min="0" step="0.001" value="0.03" />
+        </div>
+        <p class="hint">佣金按每次成交金额双向收取。例如 0.03% 即万三，买入和卖出各收一次。</p>
+        <button id="applySettingsBtn" class="btn btn-dark btn-block">应用设置</button>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">账户总览</h2>
+        <div class="stat-grid">
+          <div class="stat"><span class="stat-label">总资产</span><span class="stat-value" id="totalAssets">¥0.00</span></div>
+          <div class="stat"><span class="stat-label">可用现金</span><span class="stat-value" id="cash">¥0.00</span></div>
+          <div class="stat"><span class="stat-label">持仓市值</span><span class="stat-value" id="marketValue">¥0.00</span></div>
+          <div class="stat"><span class="stat-label">总盈亏</span><span class="stat-value" id="totalPnl">¥0.00</span></div>
+          <div class="stat"><span class="stat-label">已实现盈亏</span><span class="stat-value" id="realizedPnl">¥0.00</span></div>
+          <div class="stat"><span class="stat-label">浮动盈亏</span><span class="stat-value" id="unrealizedPnl">¥0.00</span></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2 class="card-title">交易操作</h2>
+      <div class="trade-grid">
+        <div class="trade-box">
+          <h3>买入 / 建仓 / 加仓</h3>
+          <div class="field-row">
+            <label for="buyPrice">价格 (¥)</label>
+            <input id="buyPrice" type="number" min="0" step="0.01" placeholder="例如 10.00" />
+          </div>
+          <div class="field-row">
+            <label for="buyQty">数量 (股)</label>
+            <input id="buyQty" type="number" min="1" step="1" placeholder="例如 1000" />
+          </div>
+          <button id="buyBtn" class="btn btn-buy btn-block">买入</button>
+        </div>
+
+        <div class="trade-box sell">
+          <h3>卖出 / 减仓</h3>
+          <div class="field-row">
+            <label for="sellPrice">价格 (¥)</label>
+            <input id="sellPrice" type="number" min="0" step="0.01" placeholder="例如 11.00" />
+          </div>
+          <div class="field-row">
+            <label for="sellQty">数量 (股)</label>
+            <input id="sellQty" type="number" min="1" step="1" placeholder="例如 500" />
+          </div>
+          <button id="sellBtn" class="btn btn-sell btn-block">卖出</button>
+        </div>
+
+        <div class="trade-box clear">
+          <h3>清仓</h3>
+          <div class="field-row">
+            <label for="clearPrice">价格 (¥)</label>
+            <input id="clearPrice" type="number" min="0" step="0.01" placeholder="例如 11.00" />
+          </div>
+          <p class="hint" id="clearHint">当前无持仓</p>
+          <button id="clearBtn" class="btn btn-clear btn-block">一键清仓</button>
+        </div>
+      </div>
+
+      <div class="price-update">
+        <label for="currentPrice">最新价（用于计算浮动盈亏）</label>
+        <input id="currentPrice" type="number" min="0" step="0.01" placeholder="输入现价" />
+        <button id="updatePriceBtn" class="btn btn-outline">更新现价</button>
+      </div>
+    </section>
+
+    <div class="grid grid-bottom">
+      <section class="card">
+        <h2 class="card-title">当前持仓</h2>
+        <div id="posEmpty" class="empty-state">暂无持仓，先在上方买入建仓吧</div>
+        <div id="posBody" style="display:none;">
+          <div class="pos-grid">
+            <div class="pos-item"><span>持仓股数</span><strong id="posShares">0</strong></div>
+            <div class="pos-item"><span>成本均价</span><strong id="posAvg">¥0.00</strong></div>
+            <div class="pos-item"><span>持仓成本</span><strong id="posCost">¥0.00</strong></div>
+            <div class="pos-item"><span>当前市值</span><strong id="posValue">¥0.00</strong></div>
+            <div class="pos-item pos-wide"><span>浮动盈亏</span><strong id="posPnl">¥0.00</strong></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">成交记录</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>时间</th><th>操作</th><th>价格</th><th>数量</th>
+                <th>佣金</th><th>资金变动</th><th>本笔盈亏</th><th>现金余额</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody"></tbody>
+          </table>
+        </div>
+        <div class="history-actions">
+          <button id="exportBtn" class="btn btn-outline">导出 CSV</button>
+          <button id="resetBtn" class="btn btn-danger">重置</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="footer">数据仅保存在当前浏览器中 · 涨红跌绿（A 股习惯）</div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="script.js"></script>
+</body>
+</html>
