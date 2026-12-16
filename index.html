@@ -16,78 +16,53 @@
   <div class="app">
     <header class="topbar">
       <span class="brand">回测模拟</span>
-      <label class="stock-field">名称<input id="stockName" type="text" maxlength="12" placeholder="股票名称" /></label>
-      <label class="stock-field code">代码<input id="stockCode" type="text" maxlength="8" placeholder="代码" /></label>
+      <span class="subtitle">多股票手动账本</span>
     </header>
 
-    <div class="card quote-card">
-      <label for="currentPrice">最新价</label>
-      <input id="currentPrice" type="number" min="0" step="0.01" placeholder="0.00" />
-      <button id="updatePriceBtn" class="mini-btn">更新</button>
-      <span class="quote-tag" id="stockTag">空仓</span>
-    </div>
-
-    <div class="card overview-card">
-      <div class="ov-row">
-        <div class="ov-item"><span>总资产</span><b id="totalAssets">¥0.00</b></div>
-        <div class="ov-item"><span>可用现金</span><b id="cash">¥0.00</b></div>
-        <div class="ov-item"><span>总盈亏</span><b id="totalPnl">¥0.00</b></div>
+    <section class="card account">
+      <div class="totals">
+        <div><span>总资产</span><b id="totalAssets">¥0.00</b></div>
+        <div><span>可用现金</span><b id="cash">¥0.00</b></div>
+        <div><span>总盈亏</span><b id="totalPnl">¥0.00</b></div>
       </div>
-      <div class="substats">
-        <span>本金 <input id="principalInput" type="number" min="0" step="0.01" value="100000" /></span>
-        <span>佣金 <input id="commissionInput" type="number" min="0" step="0.001" value="0.03" />%</span>
+      <div class="settings-row">
+        <span>本金</span><input id="principalInput" type="number" min="0" step="0.01" value="100000" />
+        <span>佣金%</span><input id="commissionInput" type="number" min="0" step="0.001" value="0.03" />
         <button id="applySettingsBtn" class="mini-btn">应用</button>
+      </div>
+      <div class="pnl-row">
         <span>已实现 <b id="realizedPnl">¥0.00</b></span>
         <span>浮动 <b id="unrealizedPnl">¥0.00</b></span>
       </div>
-      <div class="fee-note">费用：佣金自设（双向） · 过户费 0.001%（双向） · 印花税 0.05%（仅卖出）</div>
-    </div>
+    </section>
 
     <section class="card trade-card">
-      <div class="trade-stock">操作标的 <b id="tradeStock">--</b></div>
       <div class="tabs">
         <button id="tabBuy" class="tab active">买入</button>
         <button id="tabSell" class="tab">卖出</button>
         <button id="tabClear" class="tab">清仓</button>
+        <button id="tabMark" class="tab">改价</button>
       </div>
-
-      <div id="formBuy" class="trade-form active">
-        <label for="buyPrice">价格</label><input id="buyPrice" type="number" min="0" step="0.01" placeholder="10.00" />
-        <label for="buyQty">数量</label><input id="buyQty" type="number" min="1" step="1" placeholder="1000" />
-        <button id="buyBtn" class="action buy">买入 / 建仓</button>
+      <div class="trade-form">
+        <input id="tradeStock" list="stockList" type="text" maxlength="24" placeholder="股票名称 代码" autocomplete="off" />
+        <input id="tradePrice" type="number" min="0" step="0.01" placeholder="价格" />
+        <input id="tradeQty" type="number" min="1" step="1" placeholder="数量" />
+        <datalist id="stockList"></datalist>
       </div>
-
-      <div id="formSell" class="trade-form">
-        <label for="sellPrice">价格</label><input id="sellPrice" type="number" min="0" step="0.01" placeholder="11.00" />
-        <label for="sellQty">数量</label><input id="sellQty" type="number" min="1" step="1" placeholder="500" />
-        <button id="sellBtn" class="action sell">卖出 / 减仓</button>
-      </div>
-
-      <div id="formClear" class="trade-form">
-        <label for="clearPrice">价格</label><input id="clearPrice" type="number" min="0" step="0.01" placeholder="11.00" />
-        <span id="clearHint" class="form-hint">当前无持仓</span>
-        <button id="clearBtn" class="action clear">一键清仓</button>
-      </div>
+      <button id="tradeBtn" class="action buy">买入 / 建仓</button>
     </section>
 
     <section class="card pos-card">
       <div class="pos-head">
-        <span><b id="posName">--</b><i id="posCode"></i></span>
-        <span class="pos-qty" id="posShares">0 股</span>
+        <b>持仓 <span id="posCount">0</span></b>
+        <span>浮动 <b id="posFloat">¥0.00</b></span>
       </div>
-      <div class="pos-grid">
-        <div><span>成本价</span><b id="posAvg">--</b></div>
-        <div><span>现价</span><b id="posLast">--</b></div>
-        <div><span>持仓成本</span><b id="posCost">¥0.00</b></div>
-        <div><span>持仓市值</span><b id="posValue">¥0.00</b></div>
-        <div><span>浮动盈亏</span><b id="posPnl">¥0.00</b></div>
-        <div><span>盈亏比例</span><b id="posPct">0.00%</b></div>
-      </div>
+      <div id="posList" class="pos-list"></div>
     </section>
 
     <section class="card history-card">
       <div class="hist-head">
-        <b>成交记录</b>
+        <b>操作记录</b>
         <div>
           <button id="exportBtn" class="mini-btn">导出</button>
           <button id="resetBtn" class="mini-btn danger">重置</button>
@@ -96,14 +71,14 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>时间</th><th>操作</th><th>价格</th><th>数量</th><th>费用</th><th>盈亏</th><th>现金</th></tr>
+            <tr><th>时间</th><th>操作</th><th>股票</th><th>价格</th><th>数量</th><th>盈亏</th><th>现金</th></tr>
           </thead>
           <tbody id="historyBody"></tbody>
         </table>
       </div>
     </section>
 
-    <div class="footnote">数据存本地 · 涨红跌绿（A 股习惯）</div>
+    <div class="footnote">数据存本地 · 涨红跌绿 · 点持仓行带入标的</div>
   </div>
 
   <div id="toast" class="toast"></div>
